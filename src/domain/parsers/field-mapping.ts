@@ -24,7 +24,7 @@ function similarity(a: string, b: string): number {
 export interface DetectedMapping {
   sourceColumn: string
   targetField: KnownField | null
-  confidence: 'auto' | 'suggested' | 'none'
+  confidence: 'auto' | 'suggested' | 'manual' | 'none'
   score: number
 }
 

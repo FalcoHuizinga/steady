@@ -10,23 +10,80 @@ export interface TransformResult {
   dateRange: { start: string; end: string } | undefined
 }
 
+// Month name/abbreviation to number
+const MONTH_MAP: Record<string, string> = {
+  jan: '01', january: '01',
+  feb: '02', february: '02',
+  mar: '03', march: '03',
+  apr: '04', april: '04',
+  may: '05',
+  jun: '06', june: '06',
+  jul: '07', july: '07',
+  aug: '08', august: '08',
+  sep: '09', september: '09',
+  oct: '10', october: '10',
+  nov: '11', november: '11',
+  dec: '12', december: '12',
+}
+
+function resolveMonthDay(monthStr: string, dayStr: string, yearHint?: number): string | null {
+  const month = MONTH_MAP[monthStr.toLowerCase()]
+  if (!month) return null
+  const day = dayStr.padStart(2, '0')
+  const year = yearHint ?? new Date().getFullYear()
+  return `${year}-${month}-${day}`
+}
+
 function parseDate(raw: string): string | null {
   if (!raw) return null
-  // Try ISO format
-  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  const trimmed = raw.trim()
+
+  // Try ISO format: 2024-03-18
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+
   // Try MM/DD/YYYY or M/D/YYYY
-  const usMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+  const usMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
   if (usMatch) {
     return `${usMatch[3]}-${usMatch[1].padStart(2, '0')}-${usMatch[2].padStart(2, '0')}`
   }
-  // Try DD/MM/YYYY
-  const euMatch = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/)
+
+  // Try DD.MM.YYYY
+  const euMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/)
   if (euMatch) {
     return `${euMatch[3]}-${euMatch[2].padStart(2, '0')}-${euMatch[1].padStart(2, '0')}`
   }
+
+  // Date range: "Feb 28 - Mar 6" or "Nov 29 – Dec 5" (Garmin weekly export)
+  // Use the start date of the range
+  const rangeMatch = trimmed.match(
+    /^([A-Za-z]+)\s+(\d{1,2})\s*[-–]\s*([A-Za-z]+)\s+(\d{1,2})(?:\s*,?\s*(\d{4}))?$/
+  )
+  if (rangeMatch) {
+    const year = rangeMatch[5] ? Number(rangeMatch[5]) : undefined
+    return resolveMonthDay(rangeMatch[1], rangeMatch[2], year)
+  }
+
+  // Single month-day range: "Mar 1 - 7" or "Mar 1 – 7"
+  const sameMonthRange = trimmed.match(
+    /^([A-Za-z]+)\s+(\d{1,2})\s*[-–]\s*(\d{1,2})(?:\s*,?\s*(\d{4}))?$/
+  )
+  if (sameMonthRange) {
+    const year = sameMonthRange[4] ? Number(sameMonthRange[4]) : undefined
+    return resolveMonthDay(sameMonthRange[1], sameMonthRange[2], year)
+  }
+
+  // Single date with month name: "Mar 18" or "March 18" or "Mar 18, 2024"
+  const namedMatch = trimmed.match(
+    /^([A-Za-z]+)\s+(\d{1,2})(?:\s*,?\s*(\d{4}))?$/
+  )
+  if (namedMatch) {
+    const year = namedMatch[3] ? Number(namedMatch[3]) : undefined
+    return resolveMonthDay(namedMatch[1], namedMatch[2], year)
+  }
+
   // Try Date constructor as fallback
-  const d = new Date(raw)
+  const d = new Date(trimmed)
   if (!isNaN(d.getTime())) return d.toISOString().split('T')[0]
   return null
 }

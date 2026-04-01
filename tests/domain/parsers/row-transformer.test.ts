@@ -70,6 +70,49 @@ describe('transformRows', () => {
     expect(result.dateRange?.end).toBe('2024-03-20')
   })
 
+  it('parses Garmin date range across months: "Feb 28 - Mar 6"', () => {
+    const rows = [{ 'Date': 'Feb 28 - Mar 6', 'Sleep Score': '72', 'Sleep Duration': '7:20', 'Resting HR': '55' }]
+    const result = transformRows(rows, sleepMappings)
+    expect(result.sleep).toHaveLength(1)
+    expect(result.sleep[0].date).toMatch(/^\d{4}-02-28$/)
+    expect(result.warnings).toHaveLength(0)
+  })
+
+  it('parses Garmin date range within same month: "Mar 1 - 7"', () => {
+    const rows = [{ 'Date': 'Mar 1 - 7', 'Sleep Score': '80', 'Sleep Duration': '8:00', 'Resting HR': '53' }]
+    const result = transformRows(rows, sleepMappings)
+    expect(result.sleep).toHaveLength(1)
+    expect(result.sleep[0].date).toMatch(/^\d{4}-03-01$/)
+  })
+
+  it('parses date ranges with en-dash: "Nov 29 – Dec 5"', () => {
+    const rows = [{ 'Date': 'Nov 29 – Dec 5', 'Sleep Score': '65', 'Sleep Duration': '6:45', 'Resting HR': '58' }]
+    const result = transformRows(rows, sleepMappings)
+    expect(result.sleep).toHaveLength(1)
+    expect(result.sleep[0].date).toMatch(/^\d{4}-11-29$/)
+  })
+
+  it('parses date range with year: "Aug 30 - Sep 5, 2025"', () => {
+    const rows = [{ 'Date': 'Aug 30 - Sep 5, 2025', 'Sleep Score': '70', 'Sleep Duration': '7:00', 'Resting HR': '56' }]
+    const result = transformRows(rows, sleepMappings)
+    expect(result.sleep).toHaveLength(1)
+    expect(result.sleep[0].date).toBe('2025-08-30')
+  })
+
+  it('parses single named date: "Mar 18"', () => {
+    const rows = [{ 'Date': 'Mar 18', 'Sleep Score': '78', 'Sleep Duration': '7:45', 'Resting HR': '54' }]
+    const result = transformRows(rows, sleepMappings)
+    expect(result.sleep).toHaveLength(1)
+    expect(result.sleep[0].date).toMatch(/^\d{4}-03-18$/)
+  })
+
+  it('parses named date with year: "January 5, 2025"', () => {
+    const rows = [{ 'Date': 'January 5, 2025', 'Sleep Score': '78', 'Sleep Duration': '7:45', 'Resting HR': '54' }]
+    const result = transformRows(rows, sleepMappings)
+    expect(result.sleep).toHaveLength(1)
+    expect(result.sleep[0].date).toBe('2025-01-05')
+  })
+
   it('handles missing optional fields gracefully', () => {
     const rows = [{ 'Date': '2024-03-18', 'Sleep Score': '', 'Sleep Duration': '7:45', 'Resting HR': '' }]
     const result = transformRows(rows, sleepMappings)
